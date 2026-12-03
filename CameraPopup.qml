@@ -27,7 +27,7 @@ import qs.Ui
 // Missing on purpose (for now): triggerMode ("hover"), containsMouse.
 //
 // Positioning: full-screen layer-shell with the card placed inside at
-// `cardOrigin`. We use the bar window's height/width for the perpendicular
+// `cardOrigin`. We use the bar thickness for the perpendicular
 // axis (away-from-bar) because mapToItem on the anchor returns
 // bar-content-relative coords with internal layout offsets baked in
 // (e.g. ~13px from the bar's vertical centering of its widget row). The
@@ -141,8 +141,7 @@ PanelWindow {
   // works in one click even when the overlay surface is above the bar.
   readonly property real _barStripSize: {
     if (!bar) return 0
-    var actual = (root.barPos === "top" || root.barPos === "bottom") ? root.barH : root.barW
-    return Math.max(bar.barSize, actual) + root.gap
+    return root.barThickness + root.gap
   }
   mask: Region {
     x: root.pinned ? root.cardOrigin.x : 0
@@ -203,19 +202,13 @@ PanelWindow {
     return Math.round(Math.min(desired, maxHeight))
   }
 
-  // Desired top-left of the card in screen coordinates. For the
-  // perpendicular axis (away-from-bar) we anchor to the bar window's edge
-  // directly — not the anchor item's y/x — because mapToItem(barContent)
-  // returns coordinates in the bar's content space, which can be offset
-  // from the bar surface's screen-anchored corner by internal layout
-  // (centering wrappers, padding). The bar's surface IS aligned to its
-  // anchored screen edge, so using `barW`/`barH` gives the right edge
-  // regardless of how the bar's internal widgets are positioned. For the
-  // parallel axis (along the bar) the anchor item's reported position is
-  // still consistent with the bar content origin, so it's accurate for
-  // centering the card under the icon.
-  readonly property real barW: anchorWindow ? anchorWindow.width : screenW
-  readonly property real barH: anchorWindow ? anchorWindow.height : 0
+  // The bar window can cover the whole screen; use its reported thickness.
+  readonly property real barThickness: !bar ? 0
+    : (bar.shell && bar.shell.bar && typeof bar.shell.bar.barSizeFor === "function" && screen
+      ? bar.shell.bar.barSizeFor(screen.name)
+      : (typeof bar.barSizeFor === "function" && screen ? bar.barSizeFor(screen.name) : bar.barSize))
+  readonly property real barW: barThickness
+  readonly property real barH: barThickness
   readonly property point cardOrigin: pinned ? boundedOrigin(pinnedOrigin) : anchoredOrigin
 
   function boundedOrigin(point) {
@@ -335,8 +328,8 @@ PanelWindow {
     }
 
     function barPoint(px, py) {
-      if (root.barPos === "bottom") return Qt.point(px, py - (root.screenH - root.barH))
-      if (root.barPos === "right") return Qt.point(px - (root.screenW - root.barW), py)
+      if (root.barPos === "bottom") return Qt.point(px, py - (root.screenH - root.anchorWindow.height))
+      if (root.barPos === "right") return Qt.point(px - (root.screenW - root.anchorWindow.width), py)
       return Qt.point(px, py)
     }
 
