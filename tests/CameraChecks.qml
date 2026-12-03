@@ -33,7 +33,7 @@ ShellRoot {
     FileView { id: processStats; path: "/proc/" + Quickshell.processId + "/stat"; blockLoading: true }
     PanelWindow {
         id: barWindow
-        anchors { top: true; left: true; right: true }
+        anchors { top: true; bottom: true; left: true; right: true }
         implicitHeight: 28
         Item { id: anchor; x: 700; width: 30; height: 28 }
         Widget { id: widget; bar: fakeBar; x: 750; width: 30; height: 28 }
@@ -42,6 +42,7 @@ ShellRoot {
         id: fakeBar
         property string position: "top"
         property int barSize: 28
+        property var shell: ({bar: {barSizeFor: function(screenName) { return 36 }}})
         property color foreground: "white"
         property color barForeground: "white"
         property bool vertical: false
@@ -63,6 +64,7 @@ ShellRoot {
         interval: 1000; running: true
         onTriggered: {
             try {
+                probe.runPopupGeometry()
                 if (Quickshell.env("CAMERA_TEST_CLIPBOARD_ONLY") === "1") probe.runClipboard()
                 else if (Quickshell.env("CAMERA_TEST_LIFECYCLE_ONLY") === "missing") probe.runMissingEditorLifecycle()
                 else if (Quickshell.env("CAMERA_TEST_LIFECYCLE_ONLY") === "1") probe.runEditorLifecycle()
@@ -590,6 +592,19 @@ ShellRoot {
             viewer.close()
             eventually(function() { return widget.viewers.length === 0 }, 4000)
             console.log("PASS: per-camera geometry restored in a separate shell process")
+        }
+        function runPopupGeometry() {
+            var popup = find(panel, function(i) { return i.cardOrigin !== undefined })
+            equal(popup.barH, 36, "bar thickness uses per-screen size, not window height")
+            equal(popup.anchoredOrigin.y, 36 + popup.gap, "popup opens below the bar")
+            equal(popup.availableCardHeight, Math.max(120, popup.screenH - 36 - popup.gap - popup.margin), "available height uses bar thickness")
+            fakeBar.position = "bottom"
+            equal(popup.anchoredOrigin.y, popup.screenH - 36 - popup.contentHeight - popup.gap, "popup opens above bottom bar")
+            fakeBar.position = "left"
+            equal(popup.anchoredOrigin.x, 36 + popup.gap, "popup opens beside left bar")
+            fakeBar.position = "right"
+            equal(popup.anchoredOrigin.x, popup.screenW - 36 - popup.contentWidth - popup.gap, "popup opens beside right bar")
+            fakeBar.position = "top"
         }
         function runGeometry() {
             widget.open()
